@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Reelverse — Watch Tracker",
-  "version": "0.1.0",
-  "description": "Notes what you watch on Netflix, Prime Video, YouTube and Crunchyroll, and builds your Reelverse taste profile.",
+  "name": "KONTEYcaty — Watch Tracker",
+  "version": "0.2.0",
+  "description": "Notes what you watch on Netflix, Prime Video, YouTube and Crunchyroll, and builds your KONTEYcaty taste profile.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "action": {
     "default_popup": "popup.html",

@@ -1,0 +1,11 @@
+{
+  "name": "konteycaty",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-platform watch tracker (Chrome extension) + movie, series and anime recommendations (Next.js)",
+  "scripts": {
+    "build:extension": "node scripts/build-extension.mjs",
+    "test": "node --test scripts/*.test.mjs"
+  }
+}

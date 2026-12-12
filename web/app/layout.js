@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Reelverse — one taste profile for everything you watch',
+  title: 'KONTEYcaty — one taste profile for everything you watch',
   description: 'Track what you watch on Netflix, Prime Video, YouTube and Crunchyroll. Get movie, series and anime picks that actually fit.',
 };
 

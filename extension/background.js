@@ -1,5 +1,5 @@
 // Joins title + playback pulses per tab, counts real watch time,
-// and syncs finished chunks to the Reelverse API (queued, retried, offline-safe).
+// and syncs finished chunks to the KONTEYcaty API (queued, retried, offline-safe).
 
 const DEFAULTS = { apiBase: 'http://localhost:3000', token: '', paused: false, customSites: [] };
 const TICK = 5;                                   // seconds per pulse

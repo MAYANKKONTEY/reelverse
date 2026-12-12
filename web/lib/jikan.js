@@ -66,3 +66,17 @@ export async function topAiringAnime() {
   const d = await jikan('/top/anime', { filter: 'airing', limit: 15, sfw: 'true' });
   return (d.data || []).map(jikanToItem);
 }
+
+export async function animeById(malId) {
+  const d = await jikan(`/anime/${malId}`);
+  return jikanToItem(d.data);
+}
+
+// Official streaming links listed on MyAnimeList (not region-specific)
+export async function animeStreaming(malId) {
+  const d = await jikan(`/anime/${malId}/streaming`);
+  return (d.data || [])
+    .filter((s) => /^https:\/\//i.test(s.url || ''))
+    .slice(0, 12)
+    .map((s) => ({ name: s.name, url: s.url }));
+}

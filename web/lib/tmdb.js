@@ -24,7 +24,8 @@ async function tmdb(path, params = {}) {
 }
 
 export function isJapaneseAnimation(r) {
-  return (r.genre_ids || []).includes(16) &&
+  const ids = r.genre_ids || (r.genres || []).map((g) => g.id);
+  return ids.includes(16) &&
     (r.original_language === 'ja' || (r.origin_country || []).includes('JP'));
 }
 
@@ -38,7 +39,8 @@ export function tmdbToItem(r, typeHint) {
     title: r.title || r.name || 'Untitled',
     year: Number((r.release_date || r.first_air_date || '').slice(0, 4)) || null,
     poster: r.poster_path ? IMG + r.poster_path : null,
-    genres: (r.genre_ids || []).map((id) => GENRES[id]).filter(Boolean),
+    // search/recommendations give genre_ids; detail pages give genres: [{ id, name }]
+    genres: (r.genre_ids || (r.genres || []).map((g) => g.id)).map((id) => GENRES[id]).filter(Boolean),
     overview: (r.overview || '').slice(0, 600),
     rating: r.vote_average ? Math.round(r.vote_average * 10) / 10 : null,
     url: `https://www.themoviedb.org/${type}/${r.id}`,
@@ -65,4 +67,24 @@ export async function tmdbTrending() {
   return (d.results || [])
     .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
     .map((r) => tmdbToItem(r));
+}
+
+// One title by id, for adding/fixing titles without trusting client metadata.
+export async function tmdbDetails(type, id) {
+  return tmdbToItem(await tmdb(`/${type}/${id}`), type);
+}
+
+// Where to watch (data from JustWatch via TMDB), for one country.
+export async function tmdbProviders(type, id, region) {
+  const d = await tmdb(`/${type}/${id}/watch/providers`);
+  const r = d.results?.[region];
+  if (!r) return { link: null, offers: [] };
+  const offers = [];
+  for (const [kind, label] of [['flatrate', 'Stream'], ['free', 'Free'], ['ads', 'Free with ads'], ['rent', 'Rent'], ['buy', 'Buy']]) {
+    for (const p of r[kind] || []) {
+      if (offers.some((o) => o.name === p.provider_name)) continue;
+      offers.push({ name: p.provider_name, type: label, logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null });
+    }
+  }
+  return { link: r.link || null, offers: offers.slice(0, 12) };
 }

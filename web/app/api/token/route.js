@@ -17,7 +17,7 @@ export async function POST(req) {
   const user = await requireUser(req);
   if (!user) return json({ error: 'Sign in first' }, 401);
   const db = admin();
-  const token = `rv_${randomBytes(24).toString('base64url')}`;
+  const token = `kc_${randomBytes(24).toString('base64url')}`;
   await db.from('extension_tokens').delete().eq('user_id', user.id);
   const { error } = await db.from('extension_tokens').insert({ token_hash: sha256(token), user_id: user.id });
   return error ? json({ error: error.message }, 500) : json({ token });

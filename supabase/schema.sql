@@ -1,4 +1,4 @@
--- Reelverse schema. Run once in Supabase → SQL Editor.
+-- KONTEYcaty schema. Run in Supabase → SQL Editor (safe to re-run: it only adds what is missing).
 -- All access goes through the Next.js API (service role), so RLS is ON with no
 -- policies: the public anon key can't read or write anything directly.
 
@@ -70,6 +70,24 @@ create table if not exists rec_cache (
   created_at timestamptz not null default now()
 );
 
+-- Your own fixes for page titles: item_key = the right title, null = "ignore this title".
+create table if not exists title_overrides (
+  user_id    uuid not null references auth.users on delete cascade,
+  platform   text not null,
+  raw_title  text not null,
+  item_key   text references items on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, platform, raw_title)
+);
+
+-- Saved for later
+create table if not exists watchlist (
+  user_id  uuid not null references auth.users on delete cascade,
+  item_key text not null references items on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (user_id, item_key)
+);
+
 -- Atomic "add watch time" upsert. A gap of 30+ min counts as a new session.
 create or replace function bump_library(
   p_user uuid, p_item text, p_seconds int, p_platform text, p_at timestamptz
@@ -90,5 +108,7 @@ alter table library          enable row level security;
 alter table feedback         enable row level security;
 alter table title_cache      enable row level security;
 alter table rec_cache        enable row level security;
+alter table title_overrides  enable row level security;
+alter table watchlist        enable row level security;
 
 revoke execute on function bump_library(uuid, text, int, text, timestamptz) from anon, authenticated, public;

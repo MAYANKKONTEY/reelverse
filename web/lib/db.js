@@ -48,7 +48,7 @@ export async function requireUser(req) {
 // Extension calls: personal token generated on the dashboard
 export async function userFromExtensionToken(req) {
   const token = bearer(req);
-  if (!token || !token.startsWith('rv_')) return null;
+  if (!token || !/^(kc|rv)_/.test(token)) return null;
   const db = admin();
   const { data } = await db.from('extension_tokens').select('user_id').eq('token_hash', sha256(token)).maybeSingle();
   if (!data) return null;

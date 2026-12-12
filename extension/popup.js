@@ -70,7 +70,7 @@ $('save').onclick = async () => {
   let apiBase = $('apiBase').value.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//.test(apiBase)) apiBase = 'https://' + apiBase;
   const token = $('token').value.trim();
-  if (!token.startsWith('rv_')) { msg.className = 'msg err'; msg.textContent = 'Tokens start with rv_ (copy it from the dashboard).'; return; }
+  if (!/^(kc|rv)_/.test(token)) { msg.className = 'msg err'; msg.textContent = 'Tokens start with kc_ (copy it from the dashboard).'; return; }
   await chrome.storage.local.set({ apiBase, token });
   msg.className = 'msg';
   msg.textContent = 'Testing…';

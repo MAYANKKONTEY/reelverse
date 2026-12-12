@@ -2,8 +2,8 @@
 // Top frame: works out WHAT is on screen. Any frame: reports IF a video is playing.
 // The background worker joins the two (players often live in iframes).
 (() => {
-  if (window.__reelverseTracker) return;
-  window.__reelverseTracker = true;
+  if (window.__konteycatyTracker) return;
+  window.__konteycatyTracker = true;
 
   const TICK_MS = 5000;
   const host = location.hostname.replace(/^www\./, '');

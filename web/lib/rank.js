@@ -9,8 +9,9 @@ import { animeRecommendations, topAiringAnime } from './jikan.js';
 const DAY = 864e5;
 const SHORTLIST = 40;
 const FINAL = 18;
+const MANUAL_MINUTES = 45; // a title you added by hand counts like a solid sitting
 
-export function buildSeeds(library, feedback) {
+export function buildSeeds(library, feedback, watchlist = []) {
   const disliked = new Set(feedback.filter((f) => f.signal < 0).map((f) => f.item_key));
   const liked = new Set(feedback.filter((f) => f.signal > 0).map((f) => f.item_key));
   const now = Date.now();
@@ -18,7 +19,8 @@ export function buildSeeds(library, feedback) {
 
   for (const l of library) {
     if (!l.item || disliked.has(l.item_key)) continue;
-    const minutes = l.total_seconds / 60;
+    const manual = !l.total_seconds && (l.platforms || []).includes('manual');
+    const minutes = manual ? MANUAL_MINUTES : l.total_seconds / 60;
     const days = (now - new Date(l.last_watched).getTime()) / DAY;
     const weight = Math.log1p(minutes) * Math.exp(-days / 45) + (liked.has(l.item_key) ? 2 : 0);
     seeds.set(l.item_key, { item: l.item, weight, minutes, liked: liked.has(l.item_key) });
@@ -26,6 +28,11 @@ export function buildSeeds(library, feedback) {
   for (const f of feedback) {
     if (f.signal > 0 && f.item && !seeds.has(f.item_key)) {
       seeds.set(f.item_key, { item: f.item, weight: 1.5, minutes: 0, liked: true });
+    }
+  }
+  for (const w of watchlist) { // saved for later = mild interest
+    if (w.item && !seeds.has(w.item_key) && !disliked.has(w.item_key)) {
+      seeds.set(w.item_key, { item: w.item, weight: 0.6, minutes: 0, liked: false, saved: true });
     }
   }
   return [...seeds.values()].sort((a, b) => b.weight - a.weight);
@@ -67,12 +74,12 @@ async function gatherCandidates(seeds, exclude) {
   return [...candidates.values()].sort((a, b) => b.score - a.score);
 }
 
-async function coldStart() {
+async function coldStart(exclude = new Set()) {
   const [trending, anime] = await Promise.allSettled([tmdbTrending(), topAiringAnime()]);
   const picks = [
-    ...(trending.status === 'fulfilled' ? trending.value.slice(0, 12) : []),
-    ...(anime.status === 'fulfilled' ? anime.value.slice(0, 6) : []),
-  ].map((item) => ({ ...item, reason: 'Trending right now. Watch a few things and your picks will get personal.' }));
+    ...(trending.status === 'fulfilled' ? trending.value.filter((i) => !exclude.has(i.item_key)).slice(0, 12) : []),
+    ...(anime.status === 'fulfilled' ? anime.value.filter((i) => !exclude.has(i.item_key)).slice(0, 6) : []),
+  ].map((item) => ({ ...item, reason: 'Trending right now. Add a few favourites or watch something, and your picks get personal.' }));
   return { engine: 'trending', taste_summary: null, picks };
 }
 
@@ -81,7 +88,7 @@ async function claudeRerank(seeds, shortlist, dislikedTitles) {
   if (!key) return null;
 
   const profile = seeds.slice(0, 12).map((s) =>
-    `- ${s.item.title} (${s.item.kind}${s.item.year ? `, ${s.item.year}` : ''}; ${s.item.genres?.slice(0, 3).join('/') || 'genre unknown'}; ${Math.round(s.minutes)} min watched${s.liked ? '; liked' : ''})`,
+    `- ${s.item.title} (${s.item.kind}${s.item.year ? `, ${s.item.year}` : ''}; ${s.item.genres?.slice(0, 3).join('/') || 'genre unknown'}; ${s.saved ? 'saved to watch later' : `${Math.round(s.minutes)} min watched`}${s.liked ? '; liked' : ''})`,
   ).join('\n');
 
   const list = shortlist.map((c, i) =>
@@ -131,16 +138,16 @@ function basicReason(c) {
   return b ? `Because you watched ${a} and ${b}.` : `Because you watched ${a}.`;
 }
 
-export async function recommend({ library, feedback }) {
-  const seeds = buildSeeds(library, feedback);
-  if (!seeds.length) return coldStart();
-
+export async function recommend({ library, feedback, watchlist = [] }) {
+  const seeds = buildSeeds(library, feedback, watchlist);
   const exclude = new Set([
     ...library.map((l) => l.item_key),
+    ...watchlist.map((w) => w.item_key),
     ...feedback.filter((f) => f.signal < 0).map((f) => f.item_key),
   ]);
+  if (!seeds.length) return coldStart(exclude);
   const shortlist = (await gatherCandidates(seeds, exclude)).slice(0, SHORTLIST);
-  if (!shortlist.length) return coldStart();
+  if (!shortlist.length) return coldStart(exclude);
 
   const dislikedTitles = feedback.filter((f) => f.signal < 0 && f.item).map((f) => f.item.title).slice(0, 10);
   try {

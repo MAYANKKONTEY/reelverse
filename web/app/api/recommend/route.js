@@ -12,17 +12,21 @@ export async function GET(req) {
   const refresh = new URL(req.url).searchParams.get('refresh') === '1';
   const db = admin();
 
-  const [lib, fb] = await Promise.all([
-    db.from('library').select('item_key, total_seconds, last_watched, item:items(*)').eq('user_id', user.id),
+  const [lib, fb, wl] = await Promise.all([
+    db.from('library').select('item_key, total_seconds, platforms, last_watched, item:items(*)').eq('user_id', user.id),
     db.from('feedback').select('item_key, signal, updated_at, item:items(*)').eq('user_id', user.id),
+    db.from('watchlist').select('item_key, added_at, item:items(*)').eq('user_id', user.id),
   ]);
-  if (lib.error || fb.error) return json({ error: (lib.error || fb.error).message }, 500);
+  const err = lib.error || fb.error || wl.error;
+  if (err) return json({ error: err.message }, 500);
   const library = lib.data;
   const feedback = fb.data;
+  const watchlist = wl.data;
 
   // Cache is valid until you watch something new or give feedback.
   const latest = (rows, k) => rows.reduce((m, r) => (r[k] > m ? r[k] : m), '');
-  const signature = [library.length, latest(library, 'last_watched'), feedback.length, latest(feedback, 'updated_at')].join('|');
+  const signature = [library.length, latest(library, 'last_watched'), feedback.length, latest(feedback, 'updated_at'),
+    watchlist.length, latest(watchlist, 'added_at')].join('|');
 
   if (!refresh) {
     const { data: cached } = await db.from('rec_cache').select('*').eq('user_id', user.id).maybeSingle();
@@ -32,7 +36,7 @@ export async function GET(req) {
   }
 
   try {
-    const result = await recommend({ library, feedback });
+    const result = await recommend({ library, feedback, watchlist });
     const payload = {
       engine: result.engine,
       taste_summary: result.taste_summary,

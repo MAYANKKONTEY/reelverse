@@ -1,8 +1,14 @@
 'use client';
 import { createClient } from '@supabase/supabase-js';
 
+// False until NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set (e.g. a fresh Vercel deploy).
+export const isConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+export const EXTENSION_URL = process.env.NEXT_PUBLIC_EXTENSION_URL || 'https://github.com/MAYANKKONTEY/reelverse/releases/latest';
+
 let sb;
 export function supabase() {
+  if (!isConfigured) throw new Error('Supabase is not configured yet (see .env.example).');
   if (!sb) {
     sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
       auth: { persistSession: true, detectSessionInUrl: true },
