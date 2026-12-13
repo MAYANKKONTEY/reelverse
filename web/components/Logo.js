@@ -4,9 +4,9 @@ export function CatMark({ size = 28 }) {
     <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true" className="cat-mark">
       <defs>
         <linearGradient id="kc-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8b5cf6" />
-          <stop offset="0.55" stopColor="#c056f0" />
-          <stop offset="1" stopColor="#ff7a1a" />
+          <stop offset="0" stopColor="#4a9ff5" />
+          <stop offset="0.55" stopColor="#0466c8" />
+          <stop offset="1" stopColor="#023e7d" />
         </linearGradient>
       </defs>
       <path fill="url(#kc-mark)" d="M18 56 L24 10 Q25 6 29 8 L54 30 Q64 27 74 30 L99 8 Q103 6 104 10 L110 56 Q116 68 114 82 Q109 116 64 118 Q19 116 14 82 Q12 68 18 56 Z" />

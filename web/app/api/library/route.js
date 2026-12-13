@@ -11,7 +11,7 @@ export async function GET(req) {
 
   const [lib, fb, miss, list, recent] = await Promise.all([
     db.from('library')
-      .select('item_key, total_seconds, sessions, platforms, first_watched, last_watched, status, rating, item:items(*)')
+      .select('item_key, total_seconds, sessions, platforms, first_watched, last_watched, status, rating, updated_at, item:items(*)')
       .eq('user_id', user.id)
       .order('last_watched', { ascending: false }),
     db.from('feedback').select('item_key, signal').eq('user_id', user.id),

@@ -140,7 +140,7 @@ export function explain(c, profile, signals, ctx = {}) {
   if (c.tags.includes('gem')) out.push({ k: 'gem', s: 0.4, text: 'Highly rated, less known' });
   if (c.tags.includes('explore')) out.push({ k: 'explore', s: 0.6, text: `Something new: ${f.genres[0] || 'a genre'} is outside your usual` });
   if (c.tags.includes('trending')) out.push({ k: 'trending', s: 0.2, text: 'Trending this week' });
-  if (!out.length) out.push({ k: 'quality', s: 0.1, text: c.rating ? `Well rated (${c.rating}/10)` : 'Popular right now' });
+  if (!out.length) out.push({ k: 'quality', s: 0.1, text: c.rating ? `Well rated (${c.rating}/10)` : 'A different pick, to keep things varied' });
   return out.sort((a, b) => b.s - a.s).slice(0, 3).map((r) => r.text);
 }
 
@@ -268,5 +268,5 @@ export const publicPick = (p) => ({
   poster: p.poster, backdrop: p.backdrop ?? null, genres: p.genres, overview: p.overview, rating: p.rating,
   language: p.language ?? null, runtime: p.runtime ?? null, url: p.url,
   reason: p.reason, reasons: p.reasons, match: p.match, confidence: p.confidence, predicted: p.predicted ?? null,
-  tags: p.tags, because: p.because?.slice(0, 3),
+  tags: p.tags, because: p.because?.slice(0, 3), ai: Boolean(p.ai),
 });

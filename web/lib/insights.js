@@ -69,7 +69,7 @@ const sumRange = (dayMap, from, to) => {
 /**
  * days:    [['2026-12-01', 3600], …]  (seconds watched per day)
  * hours:   [[21, 5400], …]            (seconds per hour of day, 0–23)
- * library: rows with total_seconds, platforms and item { kind, genres, title, … }
+ * library: rows with total_seconds, platforms and item { kind, title, … }
  */
 export function buildInsights({ days = [], hours = [], library = [], today, span = SPAN_DAYS }) {
   const dayMap = new Map(days.map(([d, s]) => [d, Number(s) || 0]));
@@ -93,7 +93,6 @@ export function buildInsights({ days = [], hours = [], library = [], today, span
   for (const [d, s] of inSpan) byWeekday[weekday(d)] += s;
 
   const kinds = { movie: { seconds: 0, titles: 0 }, series: { seconds: 0, titles: 0 }, anime: { seconds: 0, titles: 0 } };
-  const genres = {};
   const platforms = {};
   let total = 0;
   for (const l of library) {
@@ -101,7 +100,6 @@ export function buildInsights({ days = [], hours = [], library = [], today, span
     const s = l.total_seconds || 0;
     total += s;
     if (kinds[l.item.kind]) { kinds[l.item.kind].seconds += s; kinds[l.item.kind].titles += 1; }
-    for (const g of l.item.genres || []) genres[g] = (genres[g] || 0) + s;
     const tracked = (l.platforms || []).filter((p) => p !== 'manual');
     for (const p of tracked) platforms[p] = (platforms[p] || 0) + s / tracked.length;
   }
@@ -123,7 +121,6 @@ export function buildInsights({ days = [], hours = [], library = [], today, span
     hours: byHour,
     weekdays: byWeekday,
     kinds: Object.entries(kinds).map(([kind, v]) => ({ kind, ...v })),
-    genres: ranked(genres, 6),
     platforms: ranked(platforms, 6),
     top_titles: library.filter((l) => l.item && l.total_seconds > 0)
       .sort((a, b) => b.total_seconds - a.total_seconds).slice(0, 5)

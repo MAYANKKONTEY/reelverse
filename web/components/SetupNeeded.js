@@ -6,7 +6,7 @@ export default function SetupNeeded() {
     <main className="wrap">
       <nav className="nav"><Logo /></nav>
       <div className="glass setup">
-        <div className="eyebrow">// almost there</div>
+        <div className="eyebrow">Almost there</div>
         <h2>This site isn't connected to a database yet</h2>
         <p className="muted">
           Add <span className="mono">NEXT_PUBLIC_SUPABASE_URL</span>, <span className="mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</span>,{' '}

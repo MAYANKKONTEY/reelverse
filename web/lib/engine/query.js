@@ -7,7 +7,7 @@ const GENRE_WORDS = [
   ['Sci-Fi', /\b(sci-?fi|science fiction|space|cyberpunk|alien)\b/],
   ['Thriller', /\b(thrillers?|suspense|tense)\b/],
   ['Horror', /\b(horror|slasher|zombies?)\b/],
-  ['Comedy', /\b(comed(y|ies)|funny|sitcoms?|comedic|hilarious)\b/],
+  ['Comedy', /\b(comed(y|ies)|funny|funnier|sitcoms?|comedic|hilarious)\b/],
   ['Romance', /\b(romance|romantic|love stor(y|ies)|rom-?com)\b/],
   ['Crime', /\b(crime|gangsters?|heists?|mafia|cops?)\b/],
   ['Mystery', /\b(myster(y|ies)|whodunn?its?|detective)\b/],
@@ -38,7 +38,7 @@ const MOOD_WORDS = [
   ['feelgood', /\b(feel-? ?good|wholesome|uplifting|heart-?warming|cozy|cosy)\b/],
   ['mindbending', /\b(mind-? ?bending|mind-? ?blowing|twisty|plot twists?|trippy|complex)\b/],
   ['dark', /\b(dark|gritty|bleak|intense|brutal)\b/],
-  ['light', /\b(light|chill|relaxing|easy watch|easy|breezy)\b/],
+  ['light', /\b(light|lighter|light-?hearted|chill|relaxing|easy watch|easy|breezy)\b/],
   ['epic', /\b(epic|grand|sweeping)\b/],
   ['scary', /\b(scary|creepy|spooky|terrifying)\b/],
   ['thoughtful', /\b(thought-? ?provoking|deep|meaningful|philosophical)\b/],
@@ -144,6 +144,7 @@ export function queryFit(c, f) {
   if (f.yearTo && c.year && c.year > f.yearTo) return 0;
   if (f.maxRuntime && c.kind === 'movie' && c.runtime && c.runtime > f.maxRuntime) return 0;
   if (f.minRating && c.rating && c.rating < f.minRating - 0.3) return 0;
+  if (f.genres.length && !f.genres.some((g) => fg.includes(g))) return 0; // asked for sci-fi: only sci-fi
   const parts = [];
   if (f.genres.length) parts.push(f.genres.filter((g) => fg.includes(g)).length / f.genres.length);
   if (f.moods.length) {
@@ -155,4 +156,3 @@ export function queryFit(c, f) {
   return parts.length ? parts.reduce((n, x) => n + x, 0) / parts.length : 0.6;
 }
 
-export const LANGUAGE_CODES = LANGUAGES.map(([c]) => c);

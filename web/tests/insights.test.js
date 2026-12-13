@@ -48,7 +48,7 @@ test('buildInsights: streaks, 30-day totals, calendar shape', () => {
   assert.equal(cells.at(-1).date, today);
 });
 
-test('buildInsights: kinds, genres and platforms from the library', () => {
+test('buildInsights: kinds and platforms from the library', () => {
   const lib = [
     { total_seconds: 7200, platforms: ['netflix'], item: { kind: 'series', genres: ['Drama', 'Crime'], title: 'A' } },
     { total_seconds: 3600, platforms: ['netflix', 'prime'], item: { kind: 'movie', genres: ['Drama'], title: 'B' } },
@@ -56,7 +56,6 @@ test('buildInsights: kinds, genres and platforms from the library', () => {
   ];
   const ins = buildInsights({ library: lib, today: '2026-12-13' });
   assert.deepEqual(ins.kinds.find((k) => k.kind === 'anime'), { kind: 'anime', seconds: 0, titles: 1 });
-  assert.deepEqual(ins.genres, [{ name: 'Drama', seconds: 10800 }, { name: 'Crime', seconds: 7200 }]);
   assert.deepEqual(ins.platforms, [{ name: 'netflix', seconds: 9000 }, { name: 'prime', seconds: 1800 }]);
   assert.deepEqual(ins.top_titles.map((t) => t.item.title), ['A', 'B']);
   assert.equal(ins.streak.current, 0);

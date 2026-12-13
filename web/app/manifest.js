@@ -5,8 +5,8 @@ export default function manifest() {
     description: 'One taste profile for everything you watch, and picks for what to watch next.',
     start_url: '/dashboard',
     display: 'standalone',
-    background_color: '#07060c',
-    theme_color: '#07060c',
+    background_color: '#001233',
+    theme_color: '#001233',
     icons: [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

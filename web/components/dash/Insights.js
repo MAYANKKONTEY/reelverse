@@ -57,7 +57,7 @@ function useTip() {
 }
 const Tip = ({ tip }) => (tip ? <div className="viz-tip" style={{ left: tip.x, top: tip.y }} role="status">{tip.text}</div> : null);
 
-function TableView({ caption, head, rows }) {
+export function TableView({ caption, head, rows }) {
   return (
     <details className="viz-table">
       <summary>Table view</summary>
@@ -304,23 +304,19 @@ function TopTitles({ rows }) {
   );
 }
 
-export default function Insights({ data, error, demo, onRetry }) {
+export default function Insights({ data, error, onRetry }) {
   if (error) return <div className="glass empty">{error} <button className="link" onClick={onRetry}>Try again</button></div>;
   if (!data) return <div className="viz-grid">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton viz-skel" />)}</div>;
   return (
     <div className="insights">
-      {demo && <div className="muted small viz-note">Sample data for the demo viewer.</div>}
       <Tiles d={data} />
       <div className="viz-grid">
         <Calendar weeks={data.weeks} />
         <Hours hours={data.hours} weekdays={data.weekdays} />
       </div>
-      <div className="viz-grid">
+      <div className="viz-grid three">
         <Kinds kinds={data.kinds} />
         <Ranked title="Platforms" sub="Where the hours went" rows={data.platforms} name={platformName} />
-      </div>
-      <div className="viz-grid">
-        <Ranked title="Top genres" sub="By hours watched" rows={data.genres} />
         <TopTitles rows={data.top_titles} />
       </div>
     </div>

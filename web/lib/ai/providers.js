@@ -3,47 +3,16 @@
 // the extension. Every call has a timeout, errors are classified, and the local
 // engine is always the fallback.
 import Anthropic from '@anthropic-ai/sdk';
+import { PROVIDER_INFO } from './catalog.js';
 
-export const PROVIDERS = {
-  gemini: {
-    name: 'Google Gemini',
-    free: 'Free tier with daily limits',
-    keyUrl: 'https://aistudio.google.com/apikey',
-    keyHint: 'Starts with AIza',
-    prefer: [/^gemini-[\d.]+-flash$/, /^gemini-[\d.]+-flash-lite$/, /flash/],
-  },
-  groq: {
-    name: 'Groq',
-    free: 'Free tier, rate limited per minute',
-    keyUrl: 'https://console.groq.com/keys',
-    keyHint: 'Starts with gsk_',
-    base: 'https://api.groq.com/openai/v1',
-    prefer: [/llama-3\.3-70b/, /llama-4/, /gpt-oss-120b/, /70b/],
-  },
-  openrouter: {
-    name: 'OpenRouter',
-    free: 'Models ending in :free cost nothing',
-    keyUrl: 'https://openrouter.ai/keys',
-    keyHint: 'Starts with sk-or-',
-    base: 'https://openrouter.ai/api/v1',
-    prefer: [/llama-3\.3-70b.*:free$/, /deepseek.*:free$/, /gemini.*:free$/, /:free$/],
-  },
-  mistral: {
-    name: 'Mistral',
-    free: 'Free "Experiment" plan',
-    keyUrl: 'https://console.mistral.ai/api-keys',
-    keyHint: '32 characters',
-    base: 'https://api.mistral.ai/v1',
-    prefer: [/^mistral-small-latest$/, /^mistral-medium-latest$/, /^mistral-large-latest$/, /small/],
-  },
-  anthropic: {
-    name: 'Anthropic Claude',
-    free: 'Paid, no free tier',
-    keyUrl: 'https://console.anthropic.com/settings/keys',
-    keyHint: 'Starts with sk-ant-',
-    prefer: [/^claude-opus-5-5$/, /^claude-sonnet-5-5$/, /^claude-haiku-5-5$/, /^claude-/],
-  },
+const TECH = {
+  gemini: { prefer: [/^gemini-[\d.]+-flash$/, /^gemini-[\d.]+-flash-lite$/, /flash/] },
+  groq: { base: 'https://api.groq.com/openai/v1', prefer: [/llama-3\.3-70b/, /llama-4/, /gpt-oss-120b/, /70b/] },
+  openrouter: { base: 'https://openrouter.ai/api/v1', prefer: [/llama-3\.3-70b.*:free$/, /deepseek.*:free$/, /gemini.*:free$/, /:free$/] },
+  mistral: { base: 'https://api.mistral.ai/v1', prefer: [/^mistral-small-latest$/, /^mistral-medium-latest$/, /^mistral-large-latest$/, /small/] },
+  anthropic: { prefer: [/^claude-opus-5-5$/, /^claude-sonnet-5-5$/, /^claude-haiku-5-5$/, /^claude-/] },
 };
+export const PROVIDERS = Object.fromEntries(Object.entries(PROVIDER_INFO).map(([id, info]) => [id, { ...info, ...TECH[id] }]));
 export const PROVIDER_IDS = Object.keys(PROVIDERS);
 export const isProvider = (id) => Object.hasOwn(PROVIDERS, id);
 export const MODEL_RE = /^[\w.\-:/@]{2,120}$/;

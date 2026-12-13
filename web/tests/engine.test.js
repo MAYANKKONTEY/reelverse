@@ -280,6 +280,13 @@ test('a brand-new user gets popular, well-rated picks with honest reasons', () =
 
 /* ---------- plain-language requests ---------- */
 
+test('parseQuery keeps the reference title and reads "lighter" as a mood', () => {
+  const f = parseQuery('like Dark but lighter');
+  assert.deepEqual(f.similar, ['Dark']);
+  assert.deepEqual(f.moods, ['light']);
+  assert.deepEqual(parseQuery('something funnier').genres, ['Comedy']);
+});
+
 test('parseQuery understands genres, languages, kinds, length and exclusions', () => {
   const f = parseQuery('korean thriller series under 2 hours, no horror');
   assert.deepEqual(f.languages, ['ko']);
