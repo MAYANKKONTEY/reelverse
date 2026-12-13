@@ -21,18 +21,24 @@ export async function GET(req) {
   const db = admin();
   const uid = user.id;
   try {
-    const [library, feedback, watchlist, overrides, events, tokens] = await Promise.all([
-      all(() => db.from('library').select('item_key, total_seconds, sessions, platforms, first_watched, last_watched, item:items(title, kind, year, url)').eq('user_id', uid).order('last_watched', { ascending: false })),
+    const [library, feedback, watchlist, overrides, events, tokens, prefs, ai, seen] = await Promise.all([
+      all(() => db.from('library').select('item_key, total_seconds, sessions, platforms, first_watched, last_watched, status, rating, item:items(title, kind, year, url)').eq('user_id', uid).order('last_watched', { ascending: false })),
       all(() => db.from('feedback').select('item_key, signal, updated_at').eq('user_id', uid)),
-      all(() => db.from('watchlist').select('item_key, added_at').eq('user_id', uid)),
+      all(() => db.from('watchlist').select('item_key, added_at, priority').eq('user_id', uid)),
       all(() => db.from('title_overrides').select('platform, raw_title, item_key, created_at').eq('user_id', uid)),
       all(() => db.from('watch_events').select('platform, raw_title, subtitle, url, seconds, item_key, watched_at').eq('user_id', uid).order('watched_at', { ascending: false })),
       all(() => db.from('extension_tokens').select('created_at, last_used_at').eq('user_id', uid)),
+      db.from('user_prefs').select('languages, services, region, exploration, ai_provider, updated_at').eq('user_id', uid).maybeSingle(),
+      // Never the keys themselves, not even encrypted
+      all(() => db.from('ai_connections').select('provider, model, key_hint, status, checked_at, created_at').eq('user_id', uid)),
+      all(() => db.from('rec_seen').select('item_key, shown, first_shown, last_shown, last_match').eq('user_id', uid)),
     ]);
+    if (prefs.error) throw prefs.error;
     return json({
       exported_at: new Date().toISOString(),
       account: { email: user.email, created_at: user.created_at },
       library, feedback, watchlist, title_fixes: overrides, watch_events: events, extension_tokens: tokens,
+      preferences: prefs.data, ai_connections: ai, recommendations_shown: seen,
     });
   } catch (err) {
     console.error('[account] export failed:', err.message);

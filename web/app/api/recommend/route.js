@@ -1,10 +1,8 @@
-import { admin, requireUser, json } from '@/lib/db';
-import { recommend, publicPick } from '@/lib/rank';
+import { admin, requireUser, json, dbError } from '@/lib/db';
+import { loadUserData, recommendFor, signature, CACHE_MS } from '@/lib/engine/recommend';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
-
-const CACHE_MS = 12 * 3600e3;
 
 export async function GET(req) {
   const user = await requireUser(req);
@@ -12,41 +10,29 @@ export async function GET(req) {
   const refresh = new URL(req.url).searchParams.get('refresh') === '1';
   const db = admin();
 
-  const [lib, fb, wl] = await Promise.all([
-    db.from('library').select('item_key, total_seconds, platforms, last_watched, item:items(*)').eq('user_id', user.id),
-    db.from('feedback').select('item_key, signal, updated_at, item:items(*)').eq('user_id', user.id),
-    db.from('watchlist').select('item_key, added_at, item:items(*)').eq('user_id', user.id),
-  ]);
-  const err = lib.error || fb.error || wl.error;
-  if (err) return json({ error: err.message }, 500);
-  const library = lib.data;
-  const feedback = fb.data;
-  const watchlist = wl.data;
+  let data;
+  try {
+    data = await loadUserData(db, user.id);
+  } catch (err) {
+    console.error('[recommend] load', err.message);
+    return json({ error: dbError(err) }, 500);
+  }
 
-  // Cache is valid until you watch something new or give feedback.
-  const latest = (rows, k) => rows.reduce((m, r) => (r[k] > m ? r[k] : m), '');
-  const signature = [library.length, latest(library, 'last_watched'), feedback.length, latest(feedback, 'updated_at'),
-    watchlist.length, latest(watchlist, 'added_at')].join('|');
-
+  // Cached until you watch, rate, save or change a setting (or 12 hours pass).
+  const sig = signature(data);
   if (!refresh) {
     const { data: cached } = await db.from('rec_cache').select('*').eq('user_id', user.id).maybeSingle();
-    if (cached && cached.signature === signature && Date.now() - new Date(cached.created_at) < CACHE_MS) {
+    if (cached && cached.signature === sig && Date.now() - new Date(cached.created_at) < CACHE_MS) {
       return json({ ...cached.payload, cached: true });
     }
   }
 
   try {
-    const result = await recommend({ library, feedback, watchlist });
-    const payload = {
-      engine: result.engine,
-      taste_summary: result.taste_summary,
-      picks: result.picks.map(publicPick),
-      generated_at: new Date().toISOString(),
-    };
-    await db.from('rec_cache').upsert({ user_id: user.id, signature, payload, created_at: payload.generated_at });
+    const payload = await recommendFor(db, user.id, data);
+    await db.from('rec_cache').upsert({ user_id: user.id, signature: sig, payload, created_at: payload.generated_at });
     return json(payload);
   } catch (err) {
     console.error('[recommend]', err);
-    return json({ error: err.message }, 500);
+    return json({ error: dbError(err, 'Could not build your picks right now. Try again in a minute.') }, 500);
   }
 }

@@ -3,7 +3,7 @@ import { requireUser, json } from '@/lib/db';
 import { searchTmdb } from '@/lib/tmdb';
 import { searchAnime } from '@/lib/jikan';
 import { similarity } from '@/lib/normalize';
-import { publicPick } from '@/lib/rank';
+import { publicPick } from '@/lib/engine/score';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +22,7 @@ export async function GET(req) {
   const tmdbHits = (tmdb.status === 'fulfilled' ? tmdb.value : []).filter((t) => !(t._anime && animeHits.length));
 
   const score = (c) => Math.max(...(c._altTitles?.length ? c._altTitles : [c.title]).map((t) => similarity(q, t)))
-    + Math.min(0.15, Math.log10(1 + (c._popularity || 0)) / 40);
+    + Math.min(0.15, Math.log10(1 + (c.popularity || 0)) / (c.source === 'mal' ? 60 : 40)) // TMDB popularity or MAL members;
   const results = [...tmdbHits.slice(0, 10), ...animeHits.slice(0, 6)]
     .map((c) => ({ c, s: score(c) }))
     .sort((a, b) => b.s - a.s)

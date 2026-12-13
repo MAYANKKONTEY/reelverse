@@ -1,11 +1,16 @@
-// Watch-time patterns for the Insights view: calendar, streaks, hours, genres, platforms.
-import { admin, requireUser, json } from '@/lib/db';
+// "My Taste": the taste profile (genres, people, languages, milestones…) plus
+// viewing behaviour (calendar, streaks, hours) and the AI's notes, if any.
+import { admin, requireUser, json, dbError } from '@/lib/db';
 import { buildInsights, aggregateEvents, validTimeZone, dayKey, addDays, SPAN_DAYS } from '@/lib/insights';
+import { loadUserData } from '@/lib/engine/recommend';
+import { buildProfile, tasteReport } from '@/lib/engine/profile';
+import { enrich } from '@/lib/engine/sources';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
-// Aggregated in Postgres (watch_insights, see supabase/schema.sql). Databases set up
-// before v0.3.0 don't have that function yet, so fall back to paging the raw events.
+// Aggregated in Postgres (watch_insights, see supabase/schema.sql); older
+// databases without that function fall back to paging the raw events.
 async function dailyTotals(db, userId, tz, since) {
   const rpc = await db.rpc('watch_insights', { p_user: userId, p_tz: tz, p_since: since });
   if (!rpc.error) return rpc.data;
@@ -28,20 +33,27 @@ export async function GET(req) {
   const tzParam = new URL(req.url).searchParams.get('tz');
   const tz = validTimeZone(tzParam) ? tzParam : 'UTC';
   const db = admin();
-
   const today = dayKey(new Date(), tz);
   // A little extra history so the first calendar week and the 60-day comparison are complete.
   const since = new Date(`${addDays(today, -(SPAN_DAYS + 7))}T00:00:00Z`).toISOString();
 
   try {
-    const [agg, lib] = await Promise.all([
+    const [data, agg, cache] = await Promise.all([
+      loadUserData(db, user.id),
       dailyTotals(db, user.id, tz, since),
-      db.from('library').select('item_key, total_seconds, platforms, item:items(*)').eq('user_id', user.id),
+      db.from('rec_cache').select('payload').eq('user_id', user.id).maybeSingle(),
     ]);
-    if (lib.error) throw lib.error;
-    return json({ tz, ...buildInsights({ days: agg.days || [], hours: agg.hours || [], library: lib.data, today }) });
+    await enrich(db, [...data.library, ...data.feedback].map((r) => r.item).filter(Boolean), { limit: 12, malLimit: 2 });
+    const taste = tasteReport(buildProfile(data));
+    const p = cache.data?.payload;
+    return json({
+      tz,
+      taste,
+      behaviour: buildInsights({ days: agg.days || [], hours: agg.hours || [], library: data.library.filter((l) => l.item), today }),
+      ai: p?.ai?.status === 'used' ? { summary: p.taste_summary, insights: p.insights || [], name: p.ai.name, at: p.generated_at } : null,
+    });
   } catch (err) {
-    console.error('[insights]', err.message);
-    return json({ error: 'Could not load your insights right now.' }, 500);
+    console.error('[taste]', err.message);
+    return json({ error: dbError(err, 'Could not load your taste profile right now.') }, 500);
   }
 }

@@ -117,6 +117,98 @@ returns jsonb language sql stable as $$
   );
 $$;
 
+-- ---------- v0.4: taste engine, preferences, bring-your-own AI ----------
+-- Additive only: existing data is kept.
+
+alter table items add column if not exists backdrop   text;
+alter table items add column if not exists vote_count int;
+alter table items add column if not exists popularity real;
+alter table items add column if not exists language   text;             -- original language, ISO 639-1
+alter table items add column if not exists keywords   text[] not null default '{}';
+alter table items add column if not exists people     text[] not null default '{}';  -- d:director  a:actor  s:studio
+alter table items add column if not exists runtime    int;               -- minutes (per episode for series)
+alter table items add column if not exists meta_at    timestamptz;       -- when keywords/people were fetched
+
+alter table library add column if not exists status     text check (status in ('watching','completed','dropped'));
+alter table library add column if not exists rating     smallint check (rating between 1 and 5);
+alter table library add column if not exists updated_at timestamptz not null default now();
+create index if not exists library_item_idx on library(item_key);
+
+alter table watchlist add column if not exists priority boolean not null default false;
+
+create table if not exists user_prefs (
+  user_id     uuid primary key references auth.users on delete cascade,
+  languages   text[]   not null default '{}',     -- content languages you want more of
+  services    text[]   not null default '{}',     -- streaming services you have
+  region      text     not null default 'US',
+  exploration smallint not null default 30 check (exploration between 0 and 100),
+  ai_provider text     not null default 'auto',   -- auto | off | gemini | groq | openrouter | mistral | anthropic
+  updated_at  timestamptz not null default now()
+);
+
+-- API keys people connect. key_enc is AES-256-GCM (see web/lib/secrets.js); only key_hint is ever shown.
+create table if not exists ai_connections (
+  user_id        uuid not null references auth.users on delete cascade,
+  provider       text not null check (provider in ('gemini','groq','openrouter','mistral','anthropic')),
+  model          text not null,
+  key_enc        text not null,
+  key_hint       text,
+  status         text not null default 'ok',
+  last_error     text,
+  checked_at     timestamptz,
+  cooldown_until timestamptz,
+  created_at     timestamptz not null default now(),
+  primary key (user_id, provider)
+);
+
+-- Picks we showed you: calibrates "match" against what you actually did, and rotates out titles you keep passing on.
+create table if not exists rec_seen (
+  user_id     uuid not null references auth.users on delete cascade,
+  item_key    text not null,
+  shown       int  not null default 1,
+  first_shown timestamptz not null default now(),
+  last_shown  timestamptz not null default now(),
+  last_match  smallint,
+  primary key (user_id, item_key)
+);
+
+-- Counts a pick as shown again only after 6 hours, so reloading the page doesn't.
+create or replace function mark_seen(p_user uuid, p_keys text[], p_matches int[])
+returns void language sql as $$
+  insert into rec_seen as s (user_id, item_key, shown, first_shown, last_shown, last_match)
+  select distinct on (k) p_user, k, 1, now(), now(), m::smallint
+  from unnest(p_keys, p_matches) as u(k, m) where k is not null
+  on conflict (user_id, item_key) do update set
+    shown      = s.shown + case when now() - s.last_shown > interval '6 hours' then 1 else 0 end,
+    last_shown = case when now() - s.last_shown > interval '6 hours' then now() else s.last_shown end,
+    last_match = coalesce(excluded.last_match, s.last_match);
+$$;
+
+-- "Viewers who watch what you watch also watch…": aggregate counts only, never who.
+-- A title is returned only when at least 3 other viewers share it (k-anonymity), whatever p_min_users says.
+create or replace function co_watched(p_user uuid, p_seeds text[], p_min_users int default 3, p_limit int default 60)
+returns table(item_key text, users int, score real) language sql stable as $$
+  with peers as (
+    select l.user_id, count(*)::real as overlap
+    from library l
+    where l.item_key = any(p_seeds) and l.user_id <> p_user and coalesce(l.status, '') <> 'dropped'
+    group by l.user_id
+  ), mine as (
+    select m.item_key from library m where m.user_id = p_user
+    union select f.item_key from feedback f where f.user_id = p_user and f.signal < 0
+  )
+  select l.item_key, count(distinct l.user_id)::int as users, sum(sqrt(p.overlap))::real as score
+  from library l
+  join peers p on p.user_id = l.user_id
+  where l.item_key <> all(p_seeds)
+    and coalesce(l.status, '') <> 'dropped'
+    and not exists (select 1 from mine where mine.item_key = l.item_key)
+  group by l.item_key
+  having count(distinct l.user_id) >= greatest(coalesce(p_min_users, 3), 3)
+  order by score desc
+  limit least(greatest(coalesce(p_limit, 60), 1), 100);
+$$;
+
 alter table items            enable row level security;
 alter table extension_tokens enable row level security;
 alter table watch_events     enable row level security;
@@ -126,6 +218,11 @@ alter table title_cache      enable row level security;
 alter table rec_cache        enable row level security;
 alter table title_overrides  enable row level security;
 alter table watchlist        enable row level security;
+alter table user_prefs       enable row level security;
+alter table ai_connections   enable row level security;
+alter table rec_seen         enable row level security;
 
 revoke execute on function bump_library(uuid, text, int, text, timestamptz) from anon, authenticated, public;
 revoke execute on function watch_insights(uuid, text, timestamptz) from anon, authenticated, public;
+revoke execute on function mark_seen(uuid, text[], int[]) from anon, authenticated, public;
+revoke execute on function co_watched(uuid, text[], int, int) from anon, authenticated, public;

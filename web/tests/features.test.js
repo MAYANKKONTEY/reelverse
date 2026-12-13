@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmdbToItem, tmdbProviders, tmdbDetails } from '../lib/tmdb.js';
-import { buildSeeds } from '../lib/rank.js';
 import { parseItemKey } from '../lib/items.js';
 
 process.env.TMDB_API_KEY = 'test-key';
@@ -65,28 +64,18 @@ test('parseItemKey accepts only known key shapes', () => {
   for (const bad of ['tmdb:person:1', 'mal:abc', 'tmdb:movie:1;drop', '', null]) assert.equal(parseItemKey(bad), null);
 });
 
-test('buildSeeds: hand-added titles count, liked ones rank higher, dislikes are skipped', () => {
-  const now = new Date().toISOString();
-  const item = (k) => ({ item_key: k, source: 'tmdb', title: k, genres: [] });
-  const library = [
-    { item_key: 'tmdb:movie:1', total_seconds: 0, platforms: ['manual'], last_watched: now, item: item('tmdb:movie:1') },
-    { item_key: 'tmdb:movie:2', total_seconds: 0, platforms: ['manual'], last_watched: now, item: item('tmdb:movie:2') },
-    { item_key: 'tmdb:movie:3', total_seconds: 7200, platforms: ['netflix'], last_watched: now, item: item('tmdb:movie:3') },
-  ];
-  const feedback = [{ item_key: 'tmdb:movie:2', signal: 1 }, { item_key: 'tmdb:movie:3', signal: -1 }];
-  const seeds = buildSeeds(library, feedback);
-  assert.deepEqual(seeds.map((s) => s.item.item_key), ['tmdb:movie:2', 'tmdb:movie:1']);
-  assert.ok(seeds[1].weight > 3, 'a hand-added title is not ignored');
-});
-
-test('buildSeeds: watchlist adds weak seeds, never above real history', () => {
-  const now = new Date().toISOString();
-  const item = (k) => ({ item_key: k, source: 'tmdb', title: k, genres: [] });
-  const seeds = buildSeeds(
-    [{ item_key: 'tmdb:tv:1', total_seconds: 600, platforms: ['netflix'], last_watched: now, item: item('tmdb:tv:1') }],
-    [],
-    [{ item_key: 'tmdb:tv:9', added_at: now, item: item('tmdb:tv:9') }],
-  );
-  assert.deepEqual(seeds.map((s) => s.item.item_key), ['tmdb:tv:1', 'tmdb:tv:9']);
-  assert.equal(seeds[1].saved, true);
+test('tmdbDetails adds directors, cast, keywords and runtime for the taste profile', async () => {
+  mockFetch({
+    '/3/movie/27205': {
+      id: 27205, title: 'Inception', release_date: '2010-07-15', runtime: 148, original_language: 'en', genres: [{ id: 878 }],
+      credits: { crew: [{ job: 'Director', name: 'Christopher Nolan' }, { job: 'Writer', name: 'X' }], cast: [{ name: 'Leonardo DiCaprio' }] },
+      keywords: { keywords: [{ name: 'dream' }, { name: 'heist' }] },
+    },
+  });
+  const it = await tmdbDetails('movie', '27205');
+  assert.deepEqual(it.people, ['d:Christopher Nolan', 'a:Leonardo DiCaprio']);
+  assert.deepEqual(it.keywords, ['dream', 'heist']);
+  assert.equal(it.runtime, 148);
+  assert.equal(it.language, 'en');
+  assert.ok(it.meta_at);
 });

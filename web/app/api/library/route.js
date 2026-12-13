@@ -1,4 +1,4 @@
-import { admin, requireUser, json } from '@/lib/db';
+import { admin, requireUser, json, dbError } from '@/lib/db';
 import { getItem, parseItemKey } from '@/lib/items';
 import { buildContinue } from '@/lib/insights';
 
@@ -11,7 +11,7 @@ export async function GET(req) {
 
   const [lib, fb, miss, list, recent] = await Promise.all([
     db.from('library')
-      .select('item_key, total_seconds, sessions, platforms, last_watched, item:items(*)')
+      .select('item_key, total_seconds, sessions, platforms, first_watched, last_watched, status, rating, item:items(*)')
       .eq('user_id', user.id)
       .order('last_watched', { ascending: false }),
     db.from('feedback').select('item_key, signal').eq('user_id', user.id),
@@ -20,7 +20,7 @@ export async function GET(req) {
       .eq('user_id', user.id).is('item_key', null)
       .order('watched_at', { ascending: false }).limit(300),
     db.from('watchlist')
-      .select('item_key, added_at, item:items(*)')
+      .select('item_key, added_at, priority, item:items(*)')
       .eq('user_id', user.id)
       .order('added_at', { ascending: false }),
     db.from('watch_events')
@@ -29,7 +29,7 @@ export async function GET(req) {
       .order('watched_at', { ascending: false }).limit(400),
   ]);
   const err = lib.error || fb.error || miss.error || list.error || recent.error;
-  if (err) return json({ error: err.message }, 500);
+  if (err) return json({ error: dbError(err) }, 500);
 
   const unmatched = new Map();
   for (const e of miss.data) {
@@ -40,30 +40,12 @@ export async function GET(req) {
   }
 
   const library = lib.data.filter((l) => l.item);
-  const genreTime = {};
-  const platformTime = {};
-  let totalSeconds = 0;
-  for (const l of library) {
-    totalSeconds += l.total_seconds;
-    for (const g of l.item.genres || []) genreTime[g] = (genreTime[g] || 0) + l.total_seconds;
-    const tracked = (l.platforms || []).filter((p) => p !== 'manual');
-    for (const p of tracked) platformTime[p] = (platformTime[p] || 0) + l.total_seconds / tracked.length;
-  }
-  const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
-
   return json({
     library,
     feedback: fb.data,
     watchlist: list.data.filter((w) => w.item),
     unmatched: [...unmatched.values()].slice(0, 30),
     continue: buildContinue(recent.data, new Map(library.map((l) => [l.item_key, l.item]))),
-    stats: {
-      hours: Math.round((totalSeconds / 3600) * 10) / 10,
-      titles: library.length,
-      topGenres: top(genreTime, 3),
-      platforms: top(platformTime, 4),
-      byKind: ['movie', 'series', 'anime'].map((k) => ({ kind: k, count: library.filter((l) => l.item.kind === k).length })),
-    },
   });
 }
 
@@ -81,7 +63,8 @@ async function item(db, key) {
   }
 }
 
-const done = (res) => (res.error ? json({ error: res.error.message }, 500) : json({ ok: true }));
+const done = (res) => (res.error ? json({ error: dbError(res.error) }, 500) : json({ ok: true }));
+const STATUSES = ['watching', 'completed', 'dropped'];
 
 export async function POST(req) {
   const user = await requireUser(req);
@@ -172,6 +155,38 @@ export async function POST(req) {
         { onConflict: 'user_id,item_key', ignoreDuplicates: true },
       ));
     }
+    // Mark as watching / completed / dropped (null = let watch time decide)
+    case 'status': {
+      if (body.status !== null && !STATUSES.includes(body.status)) return json({ error: 'Bad status' }, 400);
+      const it = await item(db, key);
+      if (it.error) return it.error;
+      const at = new Date().toISOString();
+      const { data: row } = await db.from('library').select('item_key').eq('user_id', uid).eq('item_key', key).maybeSingle();
+      const res = row
+        ? await db.from('library').update({ status: body.status, updated_at: at }).eq('user_id', uid).eq('item_key', key)
+        : await db.from('library').insert({ user_id: uid, item_key: key, total_seconds: 0, sessions: 0, platforms: ['manual'], status: body.status, updated_at: at });
+      if (!res.error && body.status) await db.from('watchlist').delete().eq('user_id', uid).eq('item_key', key);
+      return done(res);
+    }
+
+    // 1–5 stars (null clears). Rating a title also puts it in your history.
+    case 'rate': {
+      if (body.rating !== null && !(Number.isInteger(body.rating) && body.rating >= 1 && body.rating <= 5)) return json({ error: 'Bad rating' }, 400);
+      const it = await item(db, key);
+      if (it.error) return it.error;
+      const { data: row } = await db.from('library').select('item_key').eq('user_id', uid).eq('item_key', key).maybeSingle();
+      const at = new Date().toISOString();
+      return done(row
+        ? await db.from('library').update({ rating: body.rating, updated_at: at }).eq('user_id', uid).eq('item_key', key)
+        : await db.from('library').insert({ user_id: uid, item_key: key, total_seconds: 0, sessions: 0, platforms: ['manual'], rating: body.rating, updated_at: at }));
+    }
+
+    // Watchlist priority
+    case 'priority': {
+      if (!parseItemKey(key) || typeof body.priority !== 'boolean') return json({ error: 'Bad request' }, 400);
+      return done(await db.from('watchlist').update({ priority: body.priority, added_at: new Date().toISOString() }).eq('user_id', uid).eq('item_key', key));
+    }
+
     case 'unsave': {
       if (!parseItemKey(key)) return json({ error: 'Bad item' }, 400);
       return done(await db.from('watchlist').delete().eq('user_id', uid).eq('item_key', key));
