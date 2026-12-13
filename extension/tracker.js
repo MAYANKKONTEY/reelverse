@@ -42,58 +42,63 @@
     return memo.key === key && memo.title ? { title: memo.title, subtitle: memo.subtitle } : null;
   }
 
-  const adapters = {
-    netflix() {
-      if (!location.pathname.startsWith('/watch')) return null;
-      const box = document.querySelector('[data-uia="video-title"]');
-      let title = '';
-      let sub = '';
-      if (box) {
-        const h = box.querySelector('h4');
-        if (h) {
-          title = h.textContent;
-          sub = [...box.querySelectorAll('span')].map((s) => s.textContent).join(' ');
-        } else {
-          title = box.textContent;
-        }
-      }
-      return remember(title || mediaMeta()?.title, sub);
+  // Site adapters: each one knows where a site shows the title of what's playing.
+  // To support a new site, add an entry here and its domain to manifest.json.
+  const ADAPTERS = [
+    {
+      platform: 'netflix',
+      hosts: /(^|\.)netflix\.com$/,
+      read() {
+        if (!location.pathname.startsWith('/watch')) return null;
+        const box = document.querySelector('[data-uia="video-title"]');
+        const h = box?.querySelector('h4');
+        const title = h ? h.textContent : box?.textContent;
+        const sub = h ? [...box.querySelectorAll('span')].map((s) => s.textContent).join(' ') : '';
+        return remember(title || mediaMeta()?.title, sub);
+      },
     },
-    prime() {
-      const t = text('.atvwebplayersdk-title-text');
-      const s = text('.atvwebplayersdk-subtitle-text');
-      // On amazon.* only trust the video player's own title (shopping pages have videos too)
-      return remember(t || (host.includes('primevideo') ? mediaMeta()?.title : ''), s);
+    {
+      platform: 'prime',
+      hosts: /(^|\.)(primevideo\.com|amazon\.(com|in|co\.uk|de))$/,
+      read() {
+        const t = text('.atvwebplayersdk-title-text');
+        const s = text('.atvwebplayersdk-subtitle-text');
+        // On amazon.* only trust the video player's own title (shopping pages have videos too)
+        return remember(t || (host.includes('primevideo') ? mediaMeta()?.title : ''), s);
+      },
     },
-    youtube() {
-      if (location.pathname !== '/watch') return null;
-      const t = text('h1.ytd-watch-metadata yt-formatted-string', '#title h1') ||
-        document.title.replace(/\s*-\s*YouTube\s*$/, '');
-      const channel = text('#owner #channel-name a', 'ytd-channel-name a');
-      return remember(t, channel);
+    {
+      platform: 'youtube',
+      hosts: /(^|\.)youtube\.com$/,
+      read() {
+        if (location.pathname !== '/watch') return null;
+        const t = text('h1.ytd-watch-metadata yt-formatted-string', '#title h1') ||
+          document.title.replace(/\s*-\s*YouTube\s*$/, '');
+        return remember(t, text('#owner #channel-name a', 'ytd-channel-name a'));
+      },
     },
-    crunchyroll() {
-      if (!location.pathname.includes('/watch/')) return null;
-      const series = text('a.show-title-link h4', '[data-t="show-title-link"] h4', 'a.show-title-link');
-      const episode = text('h1.title', '[data-t="episode-title"]');
-      const fallback = (ogTitle() || document.title).replace(/\s*-\s*Watch on Crunchyroll\s*$/i, '');
-      return remember(series || fallback, episode);
+    {
+      platform: 'crunchyroll',
+      hosts: /(^|\.)crunchyroll\.com$/,
+      read() {
+        if (!location.pathname.includes('/watch/')) return null;
+        const series = text('a.show-title-link h4', '[data-t="show-title-link"] h4', 'a.show-title-link');
+        const episode = text('h1.title', '[data-t="episode-title"]');
+        const fallback = (ogTitle() || document.title).replace(/\s*-\s*Watch on Crunchyroll\s*$/i, '');
+        return remember(series || fallback, episode);
+      },
     },
-    generic() {
-      // Sites you added yourself: the page title is usually "Watch <Show> Episode 5 …"
+  ];
+  // Sites you added yourself: the page title is usually "Watch <Show> Episode 5 …"
+  const GENERIC = {
+    platform: host,
+    read() {
       const m = mediaMeta();
-      const title = [ogTitle(), document.title, m?.title].find(meaningful) || '';
-      return remember(title, m?.artist);
+      return remember([ogTitle(), document.title, m?.title].find(meaningful) || '', m?.artist);
     },
   };
-
-  const platform =
-    /netflix\./.test(host) ? 'netflix'
-      : /primevideo\.|amazon\./.test(host) ? 'prime'
-        : /youtube\.com$/.test(host) ? 'youtube'
-          : /crunchyroll\.com$/.test(host) ? 'crunchyroll'
-            : host;
-  const adapter = adapters[platform] || adapters.generic;
+  const adapter = ADAPTERS.find((a) => a.hosts.test(host)) || GENERIC;
+  const { platform } = adapter;
 
   function videoPlaying() {
     for (const v of document.querySelectorAll('video')) {
@@ -110,7 +115,7 @@
     let meta = null;
     if (isTop) {
       try {
-        const m = adapter();
+        const m = adapter.read();
         if (m && m.title) meta = { ...m, platform, url: location.href.split('#')[0] };
       } catch { /* site changed its markup; ignore this tick */ }
     }

@@ -40,6 +40,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'test':
       testConnection().then(sendResponse);
       return true;
+    case 'companion':
+      companion(msg.tabId, msg.fresh).then(sendResponse);
+      return true;
+    case 'rate':
+      rate(msg.action, msg.itemKey).then(sendResponse);
+      return true;
+    case 'forget':
+      chrome.storage.local.set({ recent: [], companion: null }).then(() => sendResponse({ ok: true }));
+      return true;
     case 'addSite':
       addSite(msg.origin, msg.tabId).then(sendResponse, (e) => sendResponse({ ok: false, error: e.message }));
       return true;
@@ -89,9 +98,9 @@ async function onPulse(msg, tab) {
 
 // Toolbar badge for this tab: • while a title is being timed, ✓ once it counts, II when paused.
 const BADGES = {
-  counting: { text: '•', color: '#8b5cf6', title: (m) => `KONTEYcaty: timing “${m.title}”. It counts after ${Math.round(threshold(m.platform) / 60)} min.` },
+  counting: { text: '•', color: '#0466c8', title: (m) => `KONTEYcaty: timing “${m.title}”. It counts after ${Math.round(threshold(m.platform) / 60)} min.` },
   counted: { text: '✓', color: '#16a34a', title: (m) => `KONTEYcaty: “${m.title}” is in your history.` },
-  paused: { text: 'II', color: '#6b6880', title: () => 'KONTEYcaty: tracking is paused.' },
+  paused: { text: 'II', color: '#5c677d', title: () => 'KONTEYcaty: tracking is paused.' },
 };
 function badge(tabId, st, state) {
   if (st.badge === state) return;
@@ -131,49 +140,79 @@ function flushQueue() {
   return flushing;
 }
 
-async function doFlush() {
+// Calls your dashboard with the extension token. Never throws.
+async function api(path, { method = 'GET', body } = {}) {
   const s = await getSettings();
   if (!s.token) return { ok: false, reason: 'Not connected yet' };
-  const { queue = [] } = await chrome.storage.local.get('queue');
-  if (!queue.length) return { ok: true, sent: 0 };
-
-  const batch = queue.slice(0, 50);
   try {
-    const res = await fetch(apiUrl(s, '/api/track'), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${s.token}` },
-      body: JSON.stringify({ events: batch }),
+    const res = await fetch(apiUrl(s, path), {
+      method,
+      headers: { authorization: `Bearer ${s.token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
     });
+    const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       await chrome.storage.local.set({ authError: true });
       return { ok: false, reason: 'Token rejected. Generate a new one on the dashboard.' };
     }
-    if (!res.ok) throw new Error(`Server error ${res.status}`);
-    const data = await res.json();
-
-    const { queue: latest = [] } = await chrome.storage.local.get('queue');
-    await chrome.storage.local.set({ queue: latest.slice(batch.length), lastSync: Date.now(), authError: false });
-    await markMatched(batch, data.results || []);
-    if (latest.length > batch.length) setTimeout(flushQueue, 500);
-    return { ok: true, sent: batch.length };
-  } catch (e) {
-    return { ok: false, reason: e.message };
+    if (!res.ok) return { ok: false, reason: data.error || `Server error ${res.status}` };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, reason: `Can't reach ${s.apiBase}`, offline: true };
   }
 }
 
+async function doFlush() {
+  const { queue = [] } = await chrome.storage.local.get('queue');
+  if (!queue.length) return { ok: true, sent: 0 };
+
+  const batch = queue.slice(0, 50);
+  const r = await api('/api/track', { method: 'POST', body: { events: batch } });
+  if (!r.ok) return r;
+
+  const { queue: latest = [] } = await chrome.storage.local.get('queue');
+  await chrome.storage.local.set({ queue: latest.slice(batch.length), lastSync: Date.now(), authError: false });
+  await markMatched(batch, r.data.results || []);
+  if (latest.length > batch.length) setTimeout(flushQueue, 500);
+  return { ok: true, sent: batch.length };
+}
+
 async function testConnection() {
-  const s = await getSettings();
-  if (!s.token) return { ok: false, reason: 'Add your token first' };
-  try {
-    const res = await fetch(apiUrl(s, '/api/track'), { headers: { authorization: `Bearer ${s.token}` } });
-    if (res.status === 401) return { ok: false, reason: 'Token rejected' };
-    if (!res.ok) return { ok: false, reason: `Server error ${res.status}` };
-    await chrome.storage.local.set({ authError: false });
-    flushQueue();
-    return { ok: true };
-  } catch {
-    return { ok: false, reason: `Can't reach ${s.apiBase}` };
+  const r = await api('/api/track');
+  if (!r.ok) return r;
+  await chrome.storage.local.set({ authError: false });
+  flushQueue();
+  return { ok: true };
+}
+
+/* ---------------- companion: picks for the popup ---------------- */
+
+// One request per title per minute at most; the popup asks every time it opens.
+const companionCache = new Map(); // `${platform}|${title}` -> { at, data }
+
+async function companion(tabId, fresh) {
+  const meta = tabs.get(tabId)?.meta;
+  const key = meta ? `${meta.platform}|${meta.title}` : '';
+  const hit = companionCache.get(key);
+  if (!fresh && hit && Date.now() - hit.at < 60e3) return { ok: true, ...hit.data };
+
+  const query = meta ? `?${new URLSearchParams({ title: meta.title, platform: meta.platform })}` : '';
+  const r = await api('/api/ext' + query);
+  if (!r.ok) {
+    // Show the last picks we had rather than an empty popup
+    const { companion: saved } = await chrome.storage.local.get('companion');
+    return { ...r, ...(saved || {}), now: null };
   }
+  if (companionCache.size > 50) companionCache.clear();
+  companionCache.set(key, { at: Date.now(), data: r.data });
+  await chrome.storage.local.set({ companion: { next: r.data.next, taste: r.data.taste } });
+  return { ok: true, ...r.data };
+}
+
+async function rate(action, itemKey) {
+  const r = await api('/api/ext', { method: 'POST', body: { action, item_key: itemKey } });
+  if (r.ok) companionCache.clear();
+  return r;
 }
 
 /* ---------------- popup data ---------------- */

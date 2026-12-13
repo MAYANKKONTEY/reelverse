@@ -1,5 +1,5 @@
 // The extension's companion panel. Auth: the personal extension token.
-//   GET  ?title=…&platform=…   what you're watching now: match, similar titles, your next picks, top genres
+//   GET  ?title=…&platform=…   what you're watching now: match, similar titles, your next picks, your taste
 //   POST { action: 'save' | 'unsave' | 'like' | 'dislike' | 'clear', item_key }
 import { admin, userFromExtensionToken, dbError } from '@/lib/db';
 import { getItem, parseItemKey } from '@/lib/items';
@@ -95,7 +95,9 @@ export async function GET(req) {
       next,
       taste: {
         stage: taste.stage,
-        top: taste.genres.slice(0, 3).map((g) => ({ name: g.name, share: g.share })),
+        top_genre: taste.top_genre,
+        top: taste.genres.slice(0, 4).map((g) => ({ name: g.name, share: g.share })),
+        kinds: taste.kinds,
         summary: taste.summary,
       },
     });

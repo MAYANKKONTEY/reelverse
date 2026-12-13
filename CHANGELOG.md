@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.4.0] - 2026-12-13
+
+**Install the extension:** download `konteycaty-extension-v0.4.0.zip` below, unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. Updating? Replace the old folder's files and click ↻ on the extension card.
+
+### New
+- **Taste engine:** picks are scored on five signals: content fit (genres, themes, people, language, kind, era), titles similar to yours, what viewers who share titles with you watched (only from 3 or more of them), quality, and context (your languages, services and mood). Every pick has a match score, a confidence level, reasons and a predicted rating.
+- **Home:** one next best watch up top, then Top picks, Because you watched X, Hidden gems and Something new.
+- **The genre you like most:** named after 5 titles and sharper at 10, 25 and 50. **My taste** also shows genre affinity, genres you avoid, languages, themes, favourite directors and studios, film and episode length, how your taste is shifting, and your viewing behaviour.
+- **Discover:** ask in plain words ("Korean thriller under 2 hours", "like Dark but lighter") or tap filters for type, mood, genre and language. It shows how it understood you.
+- **Bring your own AI (optional):** connect a free Google Gemini, Groq, OpenRouter or Mistral key, or a Claude key. It re-ranks your top 30 picks (30% of the score), rewrites the reasons and adds notes on your taste. Keys are tested, encrypted on the server and never sent back to the browser. If the AI fails, the local engine carries on.
+- **Ratings and status:** ★ 1 to 5, Watching, Completed or Dropped on every title in History.
+- **Watchlist:** Want, Priority, Completed and Dropped.
+- **Content languages:** pick the languages you want more of in Settings (28 to choose from).
+- **Extension popup:** what you're watching now with its match score, ☆ save, 👍 and 👎, titles like it, your next picks, and the genre you like most. Its Settings can clear the recent list and explain exactly what is sent.
+- **New look:** navy palette, cutting-mat grid, paper taste card and new fonts (Bricolage Grotesque, Geist, Silkscreen; all SIL Open Font License), on the site and in the popup.
+
+### Changed
+- Dashboard sections are now Home, Discover, My taste, History, Watchlist, AI and Settings. Old links (`#foryou`, `#insights`, `#list`) still work.
+- Insights moved into My taste as "Viewing behaviour".
+- Your languages, services and country are saved with your account instead of in the browser, so every device gets the same picks. Settings saved in the browser are moved over the first time you open the dashboard.
+- "Surprise me" opens the new title view with reasons, predicted rating and where to watch.
+- The extension's site adapters are one list in `tracker.js`, so adding a site is one entry.
+- The built-in Claude model defaults to `claude-opus-5-5` (set `ANTHROPIC_MODEL=claude-haiku-5-5` for a much cheaper option).
+
+### Removed
+- The old ranking module, the Spotlight view and unused styles and helpers.
+
+### Upgrading from 0.3.0
+1. Run `supabase/schema.sql` again in the Supabase SQL Editor. It adds metadata columns, ratings and status, priority, `user_prefs`, `ai_connections`, `rec_seen` and two functions. Nothing is deleted.
+2. Set `AI_KEYS_SECRET` (any long random string) before anyone connects an AI key. Without it, keys are encrypted with a key derived from the service role key.
+3. Reload the extension.
+
 ## [0.3.0] - 2026-12-13
 
 **Install the extension:** download `konteycaty-extension-v0.3.0.zip` below, unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. Updating? Replace the old folder's files and click ↻ on the extension card.

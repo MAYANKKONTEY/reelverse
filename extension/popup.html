@@ -7,26 +7,54 @@
 <body>
   <header>
     <div class="logo"><img class="mark" src="icons/48.png" alt="" /><span>KONTEY<span class="lc">caty</span></span></div>
-    <span id="conn" class="pill">offline</span>
+    <span id="conn" class="pill">…</span>
   </header>
 
-  <section class="card now" id="now">
+  <section class="card now">
     <div class="label">Now watching</div>
-    <div class="title" id="nowTitle">Nothing playing</div>
-    <div class="sub" id="nowSub"></div>
+    <div class="now-row">
+      <img id="nowPoster" class="poster" alt="" hidden />
+      <div class="now-text">
+        <div class="title" id="nowTitle">Nothing playing</div>
+        <div class="sub" id="nowSub"></div>
+      </div>
+    </div>
     <div class="bar"><div id="nowBar"></div></div>
+    <div class="match-line" id="nowMatch" hidden><span class="match" id="nowScore"></span><span class="reason" id="nowReason"></span></div>
+    <div class="actions" id="nowActions" hidden>
+      <button id="saveBtn" data-on="★ Saved" data-off="☆ Watchlist"></button>
+      <button id="likeBtn" class="icon" title="More like this" aria-label="More like this">👍</button>
+      <button id="dislikeBtn" class="icon" title="Less like this" aria-label="Less like this">👎</button>
+    </div>
   </section>
 
   <section class="card" id="setup" hidden>
     <div class="label">Connect to your dashboard</div>
     <label>Site URL<input id="apiBase" placeholder="https://your-app.vercel.app" /></label>
-    <label>Extension token<input id="token" placeholder="kc_…" type="password" /></label>
+    <label>Extension token<input id="token" placeholder="kc_…" type="password" autocomplete="off" /></label>
     <button class="primary" id="save">Save &amp; test</button>
     <div class="msg" id="setupMsg"></div>
   </section>
 
-  <section class="row" id="actions">
-    <button class="primary" id="open">Open recommendations →</button>
+  <section class="card" id="similarCard" hidden>
+    <div class="label">Because you're watching</div>
+    <ul class="picks" id="similar"></ul>
+  </section>
+
+  <section class="card" id="nextCard" hidden>
+    <div class="label">Up next for you</div>
+    <ul class="picks" id="next"></ul>
+  </section>
+
+  <section class="card" id="tasteCard" hidden>
+    <div class="label">Your taste <span class="lvl" id="lvl"></span></div>
+    <div class="top-genre" id="topGenre"></div>
+    <ul class="genres" id="genres"></ul>
+    <div class="sub" id="tasteNote"></div>
+  </section>
+
+  <section class="row" id="actions" hidden>
+    <button class="primary" id="open">Open dashboard →</button>
   </section>
 
   <section class="card" id="siteCard" hidden>
@@ -37,12 +65,18 @@
 
   <section class="card">
     <div class="label">Recently tracked</div>
-    <ul id="recent"><li class="sub">Nothing yet. Press play on something.</li></ul>
+    <ul id="recent" class="recent"><li class="sub">Nothing yet. Press play on something.</li></ul>
+  </section>
+
+  <section class="card" id="privacy" hidden>
+    <div class="label">Privacy</div>
+    <p class="sub">Only the title, episode, site, page address and minutes watched are sent to your dashboard, and only after 2 minutes of real playback (5 on YouTube). Nothing else on the page is read or sent.</p>
+    <button id="forget">Clear the recent list on this device</button>
   </section>
 
   <footer>
     <label class="toggle"><input type="checkbox" id="paused" /> Pause tracking</label>
-    <span id="sync" class="sub"></span>
+    <span id="sync" class="sync"></span>
     <a href="#" id="edit">Settings</a>
   </footer>
   <script src="popup.js"></script>

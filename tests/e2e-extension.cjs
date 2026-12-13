@@ -1,6 +1,7 @@
-// End-to-end check of the extension's tracking path (about 2.5 minutes):
-// a fake Netflix page plays a video, the real extension counts it, and a local
-// stand-in for /api/track receives the event once the 2-minute threshold passes.
+// End-to-end check of the extension (about 2.5 minutes): a fake Netflix page plays
+// a video, the real extension counts it, a local stand-in for /api/track receives
+// the event once the 2-minute threshold passes, and the popup's companion data
+// (/api/ext) is fetched for the title on screen.
 //
 //   npm i --no-save playwright && npx playwright install chromium
 //   node tests/e2e-extension.cjs
@@ -13,6 +14,7 @@ const path = require('path');
   const ext = path.join(__dirname, '..', 'extension');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-e2e-'));
   const received = [];
+  const extQueries = [];
   const server = http.createServer((req, res) => {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
@@ -20,6 +22,13 @@ const path = require('path');
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       if (req.headers.authorization !== 'Bearer kc_e2e') { res.writeHead(401, cors); return res.end('{}'); }
+      const u = new URL(req.url, 'http://localhost');
+      if (u.pathname === '/api/ext') {
+        extQueries.push(u.searchParams.get('title'));
+        res.writeHead(200, { ...cors, 'content-type': 'application/json' });
+        const now = u.searchParams.get('title') ? { item_key: 'tmdb:tv:66732', title: u.searchParams.get('title'), match: 90, reasons: [], similar: [] } : null;
+        return res.end(JSON.stringify({ now, next: [], taste: { stage: { level: 0, label: 'Getting to know you', titles: 1, note: '' }, top_genre: null, top: [], kinds: [] } }));
+      }
       if (req.method === 'POST') {
         const evs = JSON.parse(body).events;
         received.push(...evs);
@@ -61,7 +70,9 @@ const path = require('path');
   // the popup reads the active tab; ask the worker directly for the watch tab instead
   const tabId = await sw.evaluate(async () => (await chrome.tabs.query({ url: 'https://www.netflix.com/*' }))[0].id);
   const early = await popup.evaluate((t) => chrome.runtime.sendMessage({ type: 'status', tabId: t }), tabId);
+  const companion = await popup.evaluate((t) => chrome.runtime.sendMessage({ type: 'companion', tabId: t }), tabId);
   await popup.close();
+  console.log('companion:', JSON.stringify({ ok: companion.ok, now: companion.now?.title, queries: extQueries }));
   console.log('video', JSON.stringify(state));
   console.log('after 20s:', JSON.stringify(early.now));
 
@@ -74,7 +85,8 @@ const path = require('path');
   const { recent, lastSync } = await sw.evaluate(() => chrome.storage.local.get(['recent', 'lastSync']));
   console.log('popup recent:', JSON.stringify(recent), 'synced:', !!lastSync);
   await ctx.close(); server.close();
-  const ok = early.now?.title === 'Stranger Things' && received.length === 1 && received[0].seconds >= 120
+  const ok = early.now?.title === 'Stranger Things' && companion.ok && companion.now?.title === 'Stranger Things'
+    && received.length === 1 && received[0].seconds >= 120
     && received[0].platform === 'netflix' && recent[0]?.matched === true && !!lastSync && badgeText === '✓';
   console.log(ok ? 'PASS' : 'FAIL');
   process.exit(ok ? 0 : 1);
