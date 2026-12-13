@@ -6,11 +6,14 @@ import { supabase, isConfigured, EXTENSION_URL } from '@/lib/client';
 
 const FEATURES = [
   ['Every platform, one profile', 'Netflix, Prime Video, YouTube and Crunchyroll out of the box. “Track this site” adds any other streaming site.'],
-  ['Only real watching counts', 'A title counts after 2 minutes of actual playback (5 on YouTube), so trailers and previews don’t pollute your taste.'],
+  ['Only real watching counts', 'A title counts after 2 minutes of actual playback (5 on YouTube), so trailers and previews don’t pollute your taste. The toolbar cat shows ✓ when it does.'],
   ['Picks with a reason', 'Movies, series and anime from TMDB and MyAnimeList, ranked by Claude, each with one line on why it fits you.'],
-  ['Where to watch', 'See which services stream a pick in your country (JustWatch data), or the official anime streams.'],
-  ['Your list', 'Save picks for later. They wait on your dashboard with streaming info one click away.'],
-  ['You stay in control', 'Add titles by hand, fix wrong matches, ignore vlogs, pause tracking, delete anything.'],
+  ['Continue watching', 'The episode you were on, for every show, with a Resume button that opens it on the platform you were using.'],
+  ['On my services', 'Tick the services you pay for. Picks you can stream on them get a badge, and one tap filters to just those.'],
+  ['Insights', 'A calendar of every day you watched, your streak, the hours you watch at, and your top genres and platforms.'],
+  ['Where to watch', 'Which services stream a pick in your country (JustWatch data), or the official anime streams.'],
+  ['Your list and Surprise me', 'Save picks for later, or let the dice choose tonight’s one when you can’t decide.'],
+  ['You stay in control', 'Add titles by hand, fix wrong matches, pause tracking, download all your data or delete your account.'],
 ];
 
 export default function Landing() {
@@ -83,6 +86,10 @@ export default function Landing() {
           <a className="btn btn-ghost demo-link" href="/demo">Or try the demo, no sign-up →</a>
         </div>
       </section>
+
+      <figure className="preview glass">
+        <img src="/preview.jpg" width="1700" height="1063" alt="The KONTEYcaty dashboard: continue watching across platforms, then picks with a reason for each" />
+      </figure>
 
       <section id="how" className="steps">
         {[

@@ -1,5 +1,6 @@
 import { admin, requireUser, json } from '@/lib/db';
 import { getItem, parseItemKey } from '@/lib/items';
+import { buildContinue } from '@/lib/insights';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +9,7 @@ export async function GET(req) {
   if (!user) return json({ error: 'Sign in first' }, 401);
   const db = admin();
 
-  const [lib, fb, miss, list] = await Promise.all([
+  const [lib, fb, miss, list, recent] = await Promise.all([
     db.from('library')
       .select('item_key, total_seconds, sessions, platforms, last_watched, item:items(*)')
       .eq('user_id', user.id)
@@ -22,8 +23,12 @@ export async function GET(req) {
       .select('item_key, added_at, item:items(*)')
       .eq('user_id', user.id)
       .order('added_at', { ascending: false }),
+    db.from('watch_events')
+      .select('item_key, subtitle, url, platform, watched_at')
+      .eq('user_id', user.id).not('item_key', 'is', null)
+      .order('watched_at', { ascending: false }).limit(400),
   ]);
-  const err = lib.error || fb.error || miss.error || list.error;
+  const err = lib.error || fb.error || miss.error || list.error || recent.error;
   if (err) return json({ error: err.message }, 500);
 
   const unmatched = new Map();
@@ -51,6 +56,7 @@ export async function GET(req) {
     feedback: fb.data,
     watchlist: list.data.filter((w) => w.item),
     unmatched: [...unmatched.values()].slice(0, 30),
+    continue: buildContinue(recent.data, new Map(library.map((l) => [l.item_key, l.item]))),
     stats: {
       hours: Math.round((totalSeconds / 3600) * 10) / 10,
       titles: library.length,

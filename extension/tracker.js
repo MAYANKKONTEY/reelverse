@@ -24,6 +24,13 @@
     } catch { return null; }
   };
   const ogTitle = () => clean(document.querySelector('meta[property="og:title"]')?.content);
+  // "HIDIVE" or "Netflix" on its own is the site, not the show.
+  const labels = host.split('.');
+  const brand = (labels.length > 2 && /^(co|com|net|org)$/.test(labels.at(-2)) ? labels.at(-3) : labels.at(-2) || host).replace(/[^a-z0-9]/g, '');
+  const meaningful = (t) => {
+    const k = clean(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+    return k.length >= 2 && k !== brand;
+  };
 
   // Player overlays hide the title a few seconds after you stop moving the mouse,
   // so remember the last title seen on this page.
@@ -75,7 +82,8 @@
     generic() {
       // Sites you added yourself: the page title is usually "Watch <Show> Episode 5 …"
       const m = mediaMeta();
-      return remember(ogTitle() || document.title || m?.title, m?.artist);
+      const title = [ogTitle(), document.title, m?.title].find(meaningful) || '';
+      return remember(title, m?.artist);
     },
   };
 

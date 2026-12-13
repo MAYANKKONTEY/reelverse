@@ -1,9 +1,20 @@
 import './globals.css';
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
+const TITLE = 'KONTEYcaty — one taste profile for everything you watch';
+const DESCRIPTION = 'Track what you watch on Netflix, Prime Video, YouTube and Crunchyroll. Get movie, series and anime picks that actually fit, and see where to stream them.';
+
 export const metadata = {
-  title: 'KONTEYcaty — one taste profile for everything you watch',
-  description: 'Track what you watch on Netflix, Prime Video, YouTube and Crunchyroll. Get movie, series and anime picks that actually fit.',
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  applicationName: 'KONTEYcaty',
+  openGraph: { type: 'website', siteName: 'KONTEYcaty', title: TITLE, description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 };
+
+export const viewport = { themeColor: '#07060c', colorScheme: 'dark' };
 
 export default function RootLayout({ children }) {
   return (

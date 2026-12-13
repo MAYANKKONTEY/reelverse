@@ -101,6 +101,22 @@ create or replace function bump_library(
     last_watched  = greatest(l.last_watched, excluded.last_watched);
 $$;
 
+-- Watch time per day and per hour of day in the viewer's timezone (Insights view).
+-- One jsonb value, so it isn't cut off by the API's row limit.
+create or replace function watch_insights(p_user uuid, p_tz text, p_since timestamptz)
+returns jsonb language sql stable as $$
+  with ev as (
+    select watched_at at time zone p_tz as t, seconds
+    from watch_events where user_id = p_user and watched_at >= p_since
+  )
+  select jsonb_build_object(
+    'days',  coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), s) order by d)
+                       from (select t::date as d, sum(seconds) as s from ev group by 1) x), '[]'::jsonb),
+    'hours', coalesce((select jsonb_agg(jsonb_build_array(h, s) order by h)
+                       from (select extract(hour from t)::int as h, sum(seconds) as s from ev group by 1) y), '[]'::jsonb)
+  );
+$$;
+
 alter table items            enable row level security;
 alter table extension_tokens enable row level security;
 alter table watch_events     enable row level security;
@@ -112,3 +128,4 @@ alter table title_overrides  enable row level security;
 alter table watchlist        enable row level security;
 
 revoke execute on function bump_library(uuid, text, int, text, timestamptz) from anon, authenticated, public;
+revoke execute on function watch_insights(uuid, text, timestamptz) from anon, authenticated, public;

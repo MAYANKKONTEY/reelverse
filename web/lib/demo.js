@@ -1,6 +1,8 @@
 // Sample profile for /demo, so people can try the dashboard without signing up.
 // Titles, years, genres and posters are real (posters from TMDB); the viewer and
 // the reasons are made up for the demo, and nothing is saved.
+import { buildInsights, dayKey, addDays, weekday, validTimeZone } from './insights.js';
+
 const IMG = 'https://image.tmdb.org/t/p/w342/';
 
 const t = (item_key, kind, title, year, genres, poster, overview = '') => {
@@ -42,7 +44,7 @@ const byKey = Object.fromEntries(CATALOG.map((i) => [i.item_key, i]));
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600e3).toISOString();
 const HISTORY = [
-  ['tmdb:movie:438631', 9300, ['prime video'], 20],
+  ['tmdb:movie:438631', 9300, ['prime'], 20],
   ['mal:52991', 14400, ['crunchyroll'], 30],
   ['tmdb:tv:1396', 46800, ['netflix'], 52],
   ['tmdb:tv:70523', 21600, ['netflix'], 96],
@@ -81,13 +83,20 @@ function state() {
       watchlist: [{ item_key: 'tmdb:tv:95396', added_at: hoursAgo(5), item: byKey['tmdb:tv:95396'] }],
       unmatched: [
         { title: 'Morning routine vlog | day in my life', platform: 'youtube', seconds: 420 },
-        { title: 'Inception (Hindi Dub) - Prime Video', platform: 'prime video', seconds: 3300 },
+        { title: 'Inception (Hindi Dub) - Prime Video', platform: 'prime', seconds: 3300 },
       ],
       token: false,
     };
   }
   return globalThis.__kcDemo;
 }
+
+// Where the sample viewer left off. Links go to each platform's home page (it's a demo).
+const CONTINUE = [
+  ['tmdb:tv:70523', 'S2:E5', 'netflix', 'https://www.netflix.com/', 26],
+  ['mal:52991', 'Episode 19', 'crunchyroll', 'https://www.crunchyroll.com/', 30],
+  ['tmdb:tv:1396', 'S3:E7', 'netflix', 'https://www.netflix.com/', 52],
+];
 
 function libraryPayload(s) {
   const lib = s.library;
@@ -104,6 +113,8 @@ function libraryPayload(s) {
     feedback: s.feedback,
     watchlist: s.watchlist,
     unmatched: s.unmatched,
+    continue: CONTINUE.filter(([key]) => s.library.some((l) => l.item_key === key))
+      .map(([key, subtitle, platform, url, h]) => ({ item_key: key, item: byKey[key], subtitle, platform, url, watched_at: hoursAgo(h) })),
     stats: { hours: Math.round((secs / 3600) * 10) / 10, titles: lib.length, topGenres: top(genreTime).slice(0, 3), platforms: top(platTime).slice(0, 4) },
   };
 }
@@ -117,6 +128,29 @@ function recommendPayload(s) {
     picks: CATALOG.filter((i) => REASONS[i.item_key] && !skip.has(i.item_key)).map((i) => ({ ...i, reason: REASONS[i.item_key] })),
     generated_at: hoursAgo(0.2),
   };
+}
+
+// Deterministic sample watch pattern: evenings, more on weekends, ~35h over 26 weeks.
+function sampleDays(today) {
+  let seed = 7;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const days = [];
+  for (let i = 181; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const weekend = weekday(d) >= 4;
+    if (rand() < (weekend ? 0.62 : 0.3) || i <= 2) days.push([d, Math.round((15 + rand() * (weekend ? 110 : 55)) * 60)]);
+  }
+  return days;
+}
+const SAMPLE_HOURS = [[0, 9], [1, 3], [12, 2], [13, 4], [14, 5], [15, 4], [16, 3], [17, 5], [18, 8], [19, 12], [20, 18], [21, 22], [22, 19], [23, 14]];
+
+function insightsPayload(s, tz) {
+  const today = dayKey(new Date(), tz);
+  const days = sampleDays(today);
+  const total = days.reduce((n, [, x]) => n + x, 0);
+  const weight = SAMPLE_HOURS.reduce((n, [, w]) => n + w, 0);
+  const hours = SAMPLE_HOURS.map(([h, w]) => [h, Math.round((total * w) / weight)]);
+  return { tz, ...buildInsights({ days, hours, library: s.library, today }) };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -135,6 +169,10 @@ export async function demoApi(path, { method = 'GET', body } = {}) {
   if (url.pathname === '/api/search') {
     const q = (url.searchParams.get('q') || '').toLowerCase();
     return { results: CATALOG.filter((i) => i.title.toLowerCase().includes(q)).slice(0, 12) };
+  }
+  if (url.pathname === '/api/insights') {
+    const tz = url.searchParams.get('tz');
+    return insightsPayload(s, validTimeZone(tz) ? tz : 'UTC');
   }
   if (url.pathname === '/api/providers') {
     return { demo: true, offers: [], link: null };

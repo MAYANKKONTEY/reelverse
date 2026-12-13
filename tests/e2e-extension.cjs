@@ -68,12 +68,14 @@ const path = require('path');
   const deadline = Date.now() + 150000;
   while (!received.length && Date.now() < deadline) await page.waitForTimeout(2000);
   console.log('events received by API:', JSON.stringify(received));
+  const badgeText = await sw.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), tabId);
+  console.log('toolbar badge:', JSON.stringify(badgeText));
   if (!received.length) console.log('flush now says:', JSON.stringify(await sw.evaluate(() => doFlush())), 'received after:', received.length);
   const { recent, lastSync } = await sw.evaluate(() => chrome.storage.local.get(['recent', 'lastSync']));
   console.log('popup recent:', JSON.stringify(recent), 'synced:', !!lastSync);
   await ctx.close(); server.close();
   const ok = early.now?.title === 'Stranger Things' && received.length === 1 && received[0].seconds >= 120
-    && received[0].platform === 'netflix' && recent[0]?.matched === true && !!lastSync;
+    && received[0].platform === 'netflix' && recent[0]?.matched === true && !!lastSync && badgeText === '✓';
   console.log(ok ? 'PASS' : 'FAIL');
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

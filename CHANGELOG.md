@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.0] - 2026-12-13
+
+**Install the extension:** download `konteycaty-extension-v0.3.0.zip` below, unzip it, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. Updating? Replace the old folder's files and click ↻ on the extension card.
+
+### New
+- **Continue watching:** the episode you were on for every series and anime, with **▶ Resume** that opens it on the platform you used.
+- **Insights:** a calendar of every day you watched (last 26 weeks), your streak, your watch time this month against last, the hours you watch at, and your top genres, platforms and titles. Every chart has a table view.
+- **On my services:** tick the services you pay for in Settings. Picks you can stream on them get an "On your Netflix" badge, the others show which services include them, and one tap filters to just yours.
+- **Surprise me:** one random pick, big, with its reason and where to stream it. "Another one" rolls again.
+- **Dashboard sections:** For you, Your list, History, Insights and Settings, each with its own link (for example `/dashboard#insights`).
+- **Your data:** download everything as JSON, or delete your account and all of its data, from Settings.
+- **Toolbar badge:** the cat icon shows • while a title is being timed, ✓ once it counts and II when tracking is paused.
+- **Installable site:** web app manifest, app icons and a share image for links.
+- **Keyboard:** press `/` anywhere on the dashboard to add a title.
+
+### Changed
+- Platforms show their real names (Prime Video, not "prime").
+- On sites you added yourself, a page title that is just the site's name (for example "HIDIVE") is skipped in favour of the player's own title.
+
+### Upgrading from 0.2.0
+Run `supabase/schema.sql` again in the Supabase SQL Editor. It adds the `watch_insights` function, which makes Insights fast. Insights still work without it, just slower.
+
 ## [0.2.0] - 2026-12-12
 
 The first public release, under the new name **KONTEYcaty**.

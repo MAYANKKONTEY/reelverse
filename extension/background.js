@@ -67,13 +67,14 @@ async function onPulse(msg, tab) {
   if (key !== st.key) {
     await closeSession(st);
     Object.assign(st, { key, meta, total: 0, unsent: 0, sentAny: false });
+    badge(tab.id, st, null);
   } else if (meta) {
     st.meta = meta; // episode subtitle may change on autoplay
   }
   if (!meta) return;
 
   const s = await getSettings();
-  if (s.paused) return;
+  if (s.paused) { badge(tab.id, st, 'paused'); return; }
 
   // Fallback for players in iframes we can't see into: the tab is making sound
   const playing = msg.playing || Date.now() - st.childAt < 8000 || tab.audible === true;
@@ -82,7 +83,23 @@ async function onPulse(msg, tab) {
   st.total += TICK;
   st.unsent += TICK;
   st.lastPlayedAt = Date.now();
+  badge(tab.id, st, st.total >= threshold(meta.platform) ? 'counted' : 'counting');
   if (st.total >= threshold(meta.platform) && st.unsent >= (st.sentAny ? SEND_EVERY : 0)) await emit(st);
+}
+
+// Toolbar badge for this tab: • while a title is being timed, ✓ once it counts, II when paused.
+const BADGES = {
+  counting: { text: '•', color: '#8b5cf6', title: (m) => `KONTEYcaty: timing “${m.title}”. It counts after ${Math.round(threshold(m.platform) / 60)} min.` },
+  counted: { text: '✓', color: '#16a34a', title: (m) => `KONTEYcaty: “${m.title}” is in your history.` },
+  paused: { text: 'II', color: '#6b6880', title: () => 'KONTEYcaty: tracking is paused.' },
+};
+function badge(tabId, st, state) {
+  if (st.badge === state) return;
+  st.badge = state;
+  const b = BADGES[state];
+  chrome.action.setBadgeText({ tabId, text: b ? b.text : '' }).catch(() => {});
+  if (b) chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {});
+  chrome.action.setTitle({ tabId, title: b ? b.title(st.meta || {}) : 'KONTEYcaty' }).catch(() => {});
 }
 
 async function closeSession(st) {
