@@ -71,7 +71,7 @@ Your watch history is split across Netflix, Prime Video, YouTube and Crunchyroll
 
 ## Install the extension
 
-1. Download `konteycaty-extension-v*.zip` from the [latest release](https://github.com/MAYANKKONTEY/reelverse/releases/latest) and unzip it.
+1. Download the extension zip from your KONTEYcaty site (the link is on the home page and in **Settings**, served from `/konteycaty-extension.zip`) and unzip it. Working from this repo, you can also load the `extension/` folder directly.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
 3. Sign in on your KONTEYcaty site, open **Settings** and click **Generate token**.
 4. Click the cat icon in Chrome's toolbar, paste the site URL and the token, then click **Save & test**.

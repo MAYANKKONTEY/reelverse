@@ -83,6 +83,7 @@ button.link { background: none; border: none; padding: 0; margin-left: 8px; text
 .logo .lc { color: var(--accent-hi); font-weight: 600; letter-spacing: 0; }
 .cat-mark { flex-shrink: 0; }
 .nav-right { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 420px) { .nav-right .btn-ghost[href="#how"] { display: none; } }
 .demo-bar { margin-top: 14px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; background: rgba(4, 102, 200, 0.16); border: 1px solid rgba(74, 159, 245, 0.4); }
 .demo-bar a { color: var(--accent-hi); font-weight: 600; margin-left: 6px; }
 

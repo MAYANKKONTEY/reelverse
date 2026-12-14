@@ -1,6 +1,8 @@
 // Checks the extension and packs it into dist/konteycaty-extension-v<version>.zip
 //   node scripts/build-extension.mjs
-import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+//   node scripts/build-extension.mjs --copy-to public   also writes public/konteycaty-extension.zip
+//                                                       (the website serves it as its download)
+import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeZip } from './zip.mjs';
@@ -40,3 +42,12 @@ const out = join(root, 'dist', `konteycaty-extension-v${manifest.version}.zip`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, makeZip(files));
 console.log(`Built ${relative(root, out)} (${files.length} files, ${(statSync(out).size / 1024).toFixed(1)} KB)`);
+
+const i = process.argv.indexOf('--copy-to');
+if (i > 0) {
+  const dir = process.argv[i + 1];
+  if (!dir) { console.error('--copy-to needs a folder'); process.exit(1); }
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(out, join(dir, 'konteycaty-extension.zip'));
+  console.log(`Copied to ${join(dir, 'konteycaty-extension.zip')}`);
+}

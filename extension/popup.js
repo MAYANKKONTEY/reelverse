@@ -184,7 +184,8 @@ $('dislikeBtn').onclick = () => act(comp?.now?.signal === -1 ? 'clear' : 'dislik
 $('save').onclick = async () => {
   const msg = $('setupMsg');
   let apiBase = $('apiBase').value.trim().replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(apiBase)) apiBase = 'https://' + apiBase;
+  // No scheme typed: local dev servers are plain http, everything else https.
+  if (!/^https?:\/\//.test(apiBase)) apiBase = (/^(localhost|127\.0\.0\.1)(:|$)/.test(apiBase) ? 'http://' : 'https://') + apiBase;
   const token = $('token').value.trim();
   if (!/^(kc|rv)_/.test(token)) { msg.className = 'msg err'; msg.textContent = 'Tokens start with kc_ (copy it from the dashboard).'; return; }
   await chrome.storage.local.set({ apiBase, token });

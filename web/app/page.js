@@ -109,7 +109,7 @@ export default function Landing() {
 
       <section id="how" className="steps">
         {[
-          ['01', 'Install the extension', <>Get the <a href={EXTENSION_URL} target="_blank" rel="noreferrer">extension zip</a>, load it in Chrome, and paste your personal token from the dashboard. About a minute.</>],
+          ['01', 'Install the extension', <>Get the <a href={EXTENSION_URL} download>extension zip</a>, load it in Chrome, and paste your personal token from the dashboard. About a minute.</>],
           ['02', 'Watch like normal', 'After 2 minutes of real playback (5 on YouTube), the title is matched to TMDB or MyAnimeList and added to your history. Watched something on TV? Add it by hand.'],
           ['03', 'Come back for picks', 'Your history builds a taste profile and the engine ranks picks from it, each with a reason. Ratings, 👍 and 👎 tune the next batch, and ▶ shows where to stream it.'],
         ].map(([n, h, p]) => (

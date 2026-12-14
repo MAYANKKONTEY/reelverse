@@ -4,7 +4,8 @@ import { createClient } from '@supabase/supabase-js';
 // False until NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set (e.g. a fresh Vercel deploy).
 export const isConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
-export const EXTENSION_URL = process.env.NEXT_PUBLIC_EXTENSION_URL || 'https://github.com/MAYANKKONTEY/reelverse/releases/latest';
+// Built into public/ by `npm run build` (see scripts/build-extension.mjs), so every deploy serves its own copy.
+export const EXTENSION_URL = process.env.NEXT_PUBLIC_EXTENSION_URL || '/konteycaty-extension.zip';
 
 let sb;
 export function supabase() {
